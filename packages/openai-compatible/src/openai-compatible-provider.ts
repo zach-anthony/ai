@@ -104,6 +104,14 @@ export interface OpenAICompatibleProviderSettings {
    * or provider-specific metrics from both streaming and non-streaming responses.
    */
   metadataExtractor?: MetadataExtractor;
+
+  /**
+   * When true, automatically maps maxOutputTokens to max_completion_tokens instead of max_tokens.
+   * This follows OpenAI's 2024 parameter deprecation where max_tokens was replaced with max_completion_tokens.
+   *
+   * @default false (uses max_tokens for backwards compatibility)
+   */
+  useMaxCompletionTokens?: boolean;
 }
 
 /**
@@ -163,6 +171,7 @@ export function createOpenAICompatible<
       supportsStructuredOutputs: options.supportsStructuredOutputs,
       transformRequestBody: options.transformRequestBody,
       metadataExtractor: options.metadataExtractor,
+      useMaxCompletionTokens: options.useMaxCompletionTokens,
     });
 
   const createCompletionModel = (modelId: COMPLETION_MODEL_IDS) =>

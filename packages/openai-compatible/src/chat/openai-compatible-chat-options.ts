@@ -27,6 +27,17 @@ export const openaiCompatibleLanguageModelChatOptions = z.object({
    * @default true
    */
   strictJsonSchema: z.boolean().optional(),
+
+  /**
+   * Maximum number of completion tokens to generate.
+   * When set, this will use the max_completion_tokens parameter instead of max_tokens.
+   * This is useful for OpenAI-compatible endpoints that have adopted the newer parameter name.
+   *
+   * Note: Not all OpenAI-compatible endpoints support this parameter, especially
+   * for models released before OpenAI's deprecation of max_tokens in 2024.
+   * If unsupported, the endpoint may reject the request.
+   */
+  maxCompletionTokens: z.number().optional(),
 });
 
 export type OpenAICompatibleLanguageModelChatOptions = z.infer<

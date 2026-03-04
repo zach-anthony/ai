@@ -65,6 +65,14 @@ export type OpenAICompatibleChatConfig = {
    * than the official OpenAI API.
    */
   transformRequestBody?: (args: Record<string, any>) => Record<string, any>;
+
+  /**
+   * When true, automatically maps maxOutputTokens to max_completion_tokens instead of max_tokens.
+   * This follows OpenAI's 2024 parameter deprecation where max_tokens was replaced with max_completion_tokens.
+   *
+   * @default false (uses max_tokens for backwards compatibility)
+   */
+  useMaxCompletionTokens?: boolean;
 };
 
 export class OpenAICompatibleChatLanguageModel implements LanguageModelV3 {
@@ -184,59 +192,69 @@ export class OpenAICompatibleChatLanguageModel implements LanguageModelV3 {
       toolChoice,
     });
 
-    return {
-      args: {
-        // model id:
-        model: this.modelId,
+    // Determine which token limit parameter to use based on config
+    const useCompletionTokens = this.config.useMaxCompletionTokens ?? false;
+    const explicitMaxCompletionTokens = compatibleOptions.maxCompletionTokens;
 
-        // model specific settings:
-        user: compatibleOptions.user,
+    const baseArgs = {
+      // model id:
+      model: this.modelId,
 
-        // standardized settings:
-        max_tokens: maxOutputTokens,
-        temperature,
-        top_p: topP,
-        frequency_penalty: frequencyPenalty,
-        presence_penalty: presencePenalty,
-        response_format:
-          responseFormat?.type === 'json'
-            ? this.supportsStructuredOutputs === true &&
-              responseFormat.schema != null
-              ? {
-                  type: 'json_schema',
-                  json_schema: {
-                    schema: responseFormat.schema,
-                    strict: strictJsonSchema,
-                    name: responseFormat.name ?? 'response',
-                    description: responseFormat.description,
-                  },
-                }
-              : { type: 'json_object' }
-            : undefined,
+      // model specific settings:
+      user: compatibleOptions.user,
 
-        stop: stopSequences,
-        seed,
-        ...Object.fromEntries(
-          Object.entries(
-            providerOptions?.[this.providerOptionsName] ?? {},
-          ).filter(
-            ([key]) =>
-              !Object.keys(
-                openaiCompatibleLanguageModelChatOptions.shape,
-              ).includes(key),
-          ),
+      // standardized settings:
+      // When useMaxCompletionTokens is true, use max_completion_tokens instead of max_tokens
+      max_tokens: useCompletionTokens ? undefined : maxOutputTokens,
+      max_completion_tokens: useCompletionTokens
+        ? (explicitMaxCompletionTokens ?? maxOutputTokens)
+        : explicitMaxCompletionTokens,
+      temperature,
+      top_p: topP,
+      frequency_penalty: frequencyPenalty,
+      presence_penalty: presencePenalty,
+      response_format:
+        responseFormat?.type === 'json'
+          ? this.supportsStructuredOutputs === true &&
+            responseFormat.schema != null
+            ? {
+                type: 'json_schema',
+                json_schema: {
+                  schema: responseFormat.schema,
+                  strict: strictJsonSchema,
+                  name: responseFormat.name ?? 'response',
+                  description: responseFormat.description,
+                },
+              }
+            : { type: 'json_object' }
+          : undefined,
+
+      stop: stopSequences,
+      seed,
+      ...Object.fromEntries(
+        Object.entries(
+          providerOptions?.[this.providerOptionsName] ?? {},
+        ).filter(
+          ([key]) =>
+            !Object.keys(
+              openaiCompatibleLanguageModelChatOptions.shape,
+            ).includes(key),
         ),
+      ),
 
-        reasoning_effort: compatibleOptions.reasoningEffort,
-        verbosity: compatibleOptions.textVerbosity,
+      reasoning_effort: compatibleOptions.reasoningEffort,
+      verbosity: compatibleOptions.textVerbosity,
 
-        // messages:
-        messages: convertToOpenAICompatibleChatMessages(prompt),
+      // messages:
+      messages: convertToOpenAICompatibleChatMessages(prompt),
 
-        // tools:
-        tools: openaiTools,
-        tool_choice: openaiToolChoice,
-      },
+      // tools:
+      tools: openaiTools,
+      tool_choice: openaiToolChoice,
+    };
+
+    return {
+      args: baseArgs,
       warnings: [...warnings, ...toolWarnings],
     };
   }

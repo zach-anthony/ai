@@ -1274,6 +1274,95 @@ describe('doGenerate', () => {
     });
   });
 
+  it('should use max_tokens by default for doGenerate', async () => {
+    prepareJsonResponse({ content: '' });
+
+    await provider('grok-3').doGenerate({
+      maxOutputTokens: 1000,
+      prompt: TEST_PROMPT,
+    });
+
+    expect(await server.calls[0].requestBodyJson).toMatchInlineSnapshot(`
+      {
+        "max_tokens": 1000,
+        "messages": [
+          {
+            "content": "Hello",
+            "role": "user",
+          },
+        ],
+        "model": "grok-3",
+      }
+    `);
+  });
+
+  it('should use max_completion_tokens when useMaxCompletionTokens config is true for doGenerate', async () => {
+    prepareJsonResponse({ content: '' });
+
+    const providerWithNewParam = createOpenAICompatible({
+      baseURL: 'https://my.api.com/v1/',
+      name: 'test-provider',
+      headers: {
+        Authorization: `Bearer test-api-key`,
+      },
+      useMaxCompletionTokens: true,
+    });
+
+    await providerWithNewParam('grok-3').doGenerate({
+      maxOutputTokens: 1000,
+      prompt: TEST_PROMPT,
+    });
+
+    expect(await server.calls[0].requestBodyJson).toMatchInlineSnapshot(`
+      {
+        "max_completion_tokens": 1000,
+        "messages": [
+          {
+            "content": "Hello",
+            "role": "user",
+          },
+        ],
+        "model": "grok-3",
+      }
+    `);
+  });
+
+  it('should allow explicit maxCompletionTokens to override when useMaxCompletionTokens is true for doGenerate', async () => {
+    prepareJsonResponse({ content: '' });
+
+    const providerWithNewParam = createOpenAICompatible({
+      baseURL: 'https://my.api.com/v1/',
+      name: 'test-provider',
+      headers: {
+        Authorization: `Bearer test-api-key`,
+      },
+      useMaxCompletionTokens: true,
+    });
+
+    await providerWithNewParam('grok-3').doGenerate({
+      maxOutputTokens: 1000,
+      providerOptions: {
+        'test-provider': {
+          maxCompletionTokens: 500,
+        },
+      },
+      prompt: TEST_PROMPT,
+    });
+
+    expect(await server.calls[0].requestBodyJson).toMatchInlineSnapshot(`
+      {
+        "max_completion_tokens": 500,
+        "messages": [
+          {
+            "content": "Hello",
+            "role": "user",
+          },
+        ],
+        "model": "grok-3",
+      }
+    `);
+  });
+
   it('should send request body', async () => {
     prepareJsonResponse({ content: '' });
 
@@ -2874,6 +2963,101 @@ describe('doStream', () => {
     `);
   });
 
+  it('should use max_tokens by default', async () => {
+    prepareStreamResponse({ content: [] });
+
+    await provider('grok-3').doStream({
+      maxOutputTokens: 1000,
+      prompt: TEST_PROMPT,
+      includeRawChunks: false,
+    });
+
+    expect(await server.calls[0].requestBodyJson).toMatchInlineSnapshot(`
+      {
+        "max_tokens": 1000,
+        "messages": [
+          {
+            "content": "Hello",
+            "role": "user",
+          },
+        ],
+        "model": "grok-3",
+        "stream": true,
+      }
+    `);
+  });
+
+  it('should use max_completion_tokens when useMaxCompletionTokens config is true', async () => {
+    prepareStreamResponse({ content: [] });
+
+    const providerWithNewParam = createOpenAICompatible({
+      baseURL: 'https://my.api.com/v1/',
+      name: 'test-provider',
+      headers: {
+        Authorization: `Bearer test-api-key`,
+      },
+      useMaxCompletionTokens: true,
+    });
+
+    await providerWithNewParam('grok-3').doStream({
+      maxOutputTokens: 1000,
+      prompt: TEST_PROMPT,
+      includeRawChunks: false,
+    });
+
+    expect(await server.calls[0].requestBodyJson).toMatchInlineSnapshot(`
+      {
+        "max_completion_tokens": 1000,
+        "messages": [
+          {
+            "content": "Hello",
+            "role": "user",
+          },
+        ],
+        "model": "grok-3",
+        "stream": true,
+      }
+    `);
+  });
+
+  it('should allow explicit maxCompletionTokens to override when useMaxCompletionTokens is true', async () => {
+    prepareStreamResponse({ content: [] });
+
+    const providerWithNewParam = createOpenAICompatible({
+      baseURL: 'https://my.api.com/v1/',
+      name: 'test-provider',
+      headers: {
+        Authorization: `Bearer test-api-key`,
+      },
+      useMaxCompletionTokens: true,
+    });
+
+    await providerWithNewParam('grok-3').doStream({
+      maxOutputTokens: 1000,
+      providerOptions: {
+        'test-provider': {
+          maxCompletionTokens: 500,
+        },
+      },
+      prompt: TEST_PROMPT,
+      includeRawChunks: false,
+    });
+
+    expect(await server.calls[0].requestBodyJson).toMatchInlineSnapshot(`
+      {
+        "max_completion_tokens": 500,
+        "messages": [
+          {
+            "content": "Hello",
+            "role": "user",
+          },
+        ],
+        "model": "grok-3",
+        "stream": true,
+      }
+    `);
+  });
+
   it('should send request body', async () => {
     prepareStreamResponse({ content: [] });
 
@@ -2886,6 +3070,7 @@ describe('doStream', () => {
       {
         "body": {
           "frequency_penalty": undefined,
+          "max_completion_tokens": undefined,
           "max_tokens": undefined,
           "messages": [
             {
